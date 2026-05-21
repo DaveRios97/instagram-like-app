@@ -1,0 +1,15 @@
+# Carpetas de dependencias
+node_modules/
+.pnpm-store/
+
+# Archivos de entorno y configuración local
+.env
+.env.local
+.env.infra
+*.env
+
+# Datos persistentes del emulador (¡Muy importante!)
+infrastructure/floci_data/
+
+# Archivos del sistema
+.DS_Store

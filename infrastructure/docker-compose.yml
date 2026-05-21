@@ -1,0 +1,25 @@
+version: '3.8'
+
+services:
+  floci:
+    image: floci/floci:latest
+    container_name: floci_local
+    ports:
+      - "4566:4566"  # Puerto estándar para interactuar con tus servicios de AWS
+    environment:
+      - AWS_ACCESS_KEY_ID=test
+      - AWS_SECRET_ACCESS_KEY=test
+      - AWS_DEFAULT_REGION=us-east-1
+      - FLOCI_HOST=localhost
+      - LOG_LEVEL=INFO
+      # 👇 Habilita la persistencia estricta de estados y esquemas en Floci
+      - PERSIST_STATE=1  
+    volumes:
+      # Volumen para que tus recursos (tablas, colas, configuraciones) no se borren
+      - floci_data:/var/lib/floci
+      # Esencial para que Floci levante los contenedores reales de tus EC2, RDS y Lambdas
+      - /var/run/docker.sock:/var/run/docker.sock
+
+volumes:
+  # Definición del volumen administrado por Docker
+  floci_data:
