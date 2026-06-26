@@ -197,13 +197,13 @@ instagram-clone-aws-local/
 
 ## 6. Checklist de Verificación Final
 
-- [ ] Contenedor central de Floci ejecutándose y con variables de persistencia activas.
-- [ ] Script `network-setup.sh` ejecutado de forma idempotente: VPC, subredes lógicas y Security Groups registrados guardando los IDs mediante `jq`.
-- [ ] Contraseña maestra guardada en Secrets Manager y encriptada mediante KMS.
-- [ ] Base de datos RDS PostgreSQL inicializada dinámicamente por Floci y con las tablas de `schema.sql`.
-- [ ] Bucket S3 con políticas de CORS configuradas mediante `cors-config.json` y cola SQS creados exitosamente vía AWS CLI.
-- [ ] Código de la Lambda empaquetado en `.zip` junto con la librería Sharp y cargado de forma nativa en Floci con su rol de ejecución correspondiente.
-- [ ] Contenedor del backend (EC2) iniciado en la misma red de Docker, extrayendo sus secretos de Floci.
+- [x] Contenedor central de Floci ejecutándose y con variables de persistencia activas.
+- [x] Script `network-setup.sh` ejecutado de forma idempotente: VPC, subredes lógicas y Security Groups registrados guardando los IDs mediante `jq`.
+- [x] Contraseña maestra guardada en Secrets Manager y encriptada mediante KMS.
+- [x] Base de datos RDS PostgreSQL inicializada dinámicamente por Floci y con las tablas de `schema.sql`.
+- [x] Bucket S3 con políticas de CORS configuradas mediante `cors-config.json` y cola SQS creados exitosamente vía AWS CLI.
+- [x] Código de la Lambda empaquetado en `.zip` junto con la librería Sharp y cargado de forma nativa en Floci con su rol de ejecución correspondiente.
+- [x] Contenedor del backend (EC2) iniciado en la misma red de Docker, extrayendo sus secretos de Floci.
 - [ ] Frontend apuntando correctamente al endpoint lógico del ALB local sin bloqueos de origen cruzado (CORS).
 - [ ] Verificación gráfica en Cyberduck de que las imágenes se procesan y almacenan en S3 dentro de las carpetas correspondientes.
 - [ ] Flujo de logs visible en CloudWatch Logs local ante peticiones de la API.

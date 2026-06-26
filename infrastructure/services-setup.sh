@@ -1,0 +1,87 @@
+#!/bin/bash
+
+# Load local environment variables
+if [ -f "./setup-env.sh" ]; then
+    source ./setup-env.sh
+fi
+
+if [ -f ".env.infra" ]; then
+    source .env.infra
+fi
+
+aws_cmd() {
+    aws --endpoint-url=http://localhost:4566 "$@"
+}
+
+echo "🗄️ [RDS] Provisioning Database Infrastructure..."
+
+# 1. Verify dependencies
+if [ -z "$SUBNET_PRIVATE" ] || [ -z "$SG_DATABASE" ]; then
+    echo "❌ Error: SUBNET_PRIVATE or SG_DATABASE is not set. Run network-setup.sh first."
+    exit 1
+fi
+
+# 2. Create DB Subnet Group
+echo "➕ Creating DB Subnet Group..."
+aws_cmd rds create-db-subnet-group \
+    --db-subnet-group-name "instagram-db-subnet-group" \
+    --db-subnet-group-description "Private subnet group for Instagram RDS" \
+    --subnet-ids "$SUBNET_PRIVATE" > /dev/null 2>&1 || echo "✅ Subnet group already exists."
+
+# 3. Provision RDS Instance
+echo "➕ Provisioning PostgreSQL RDS Instance (floci-instagram-db)..."
+aws_cmd rds create-db-instance \
+    --db-instance-identifier "floci-instagram-db" \
+    --db-instance-class "db.t3.micro" \
+    --engine "postgres" \
+    --master-username "postgres_admin" \
+    --master-user-password "FlociSecurePassword2026!" \
+    --db-name "instagram_db" \
+    --vpc-security-group-ids "$SG_DATABASE" \
+    --db-subnet-group-name "instagram-db-subnet-group" \
+    --allocated-storage 20 > /dev/null 2>&1 || echo "✅ RDS instance already exists."
+
+echo "⏳ Waiting for RDS instance to become available..."
+aws_cmd rds wait db-instance-available --db-instance-identifier "floci-instagram-db"
+
+# 4. Extract and Save Endpoint
+RDS_ENDPOINT=$(aws_cmd rds describe-db-instances --db-instance-identifier "floci-instagram-db" --query 'DBInstances[0].Endpoint.Address' --output text)
+echo "✅ RDS Endpoint: $RDS_ENDPOINT"
+
+# Update .env.infra
+sed -i '' '/RDS_ENDPOINT/d' .env.infra 2>/dev/null || sed -i '/RDS_ENDPOINT/d' .env.infra 2>/dev/null
+echo "RDS_ENDPOINT=$RDS_ENDPOINT" >> .env.infra
+
+echo "📜 [RDS] Initializing Database Schema..."
+# We run psql via a temporary Docker container inside the same network as the database
+docker run --rm --network infrastructure_default \
+    -v $(pwd)/../database/schema.sql:/schema.sql \
+    -e PGPASSWORD="FlociSecurePassword2026!" \
+    postgres:16-alpine psql -h floci-rds-floci-instagram-db -U postgres_admin -d instagram_db -f /schema.sql
+
+echo "📦 [S3] Provisioning Storage..."
+
+echo "➕ Creating S3 Bucket (instagram-media-storage)..."
+aws_cmd s3api create-bucket \
+    --bucket instagram-media-storage > /dev/null 2>&1 || echo "✅ Bucket already exists."
+
+echo "➕ Applying CORS configuration to S3..."
+aws_cmd s3api put-bucket-cors \
+    --bucket instagram-media-storage \
+    --cors-configuration file://cors-config.json
+
+echo "✉️ [SQS] Provisioning Messaging Queue..."
+
+echo "➕ Creating SQS Queue (photo-processing-queue)..."
+aws_cmd sqs create-queue \
+    --queue-name photo-processing-queue > /dev/null 2>&1 || echo "✅ Queue already exists."
+
+# Get Queue URL
+SQS_QUEUE_URL=$(aws_cmd sqs get-queue-url --queue-name photo-processing-queue --query 'QueueUrl' --output text 2>/dev/null)
+echo "✅ SQS Queue URL: $SQS_QUEUE_URL"
+
+# Update .env.infra
+sed -i '' '/SQS_QUEUE_URL/d' .env.infra 2>/dev/null || sed -i '/SQS_QUEUE_URL/d' .env.infra 2>/dev/null
+echo "SQS_QUEUE_URL=$SQS_QUEUE_URL" >> .env.infra
+
+echo "✅ Phase 2 (RDS, S3, SQS) Setup Complete!"

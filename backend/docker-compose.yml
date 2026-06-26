@@ -1,0 +1,27 @@
+version: '3.8'
+
+services:
+  api:
+    build: .
+    container_name: instagram_backend
+    ports:
+      - "3000:3000"
+    volumes:
+      - .:/app
+      - /app/node_modules
+    environment:
+      - PORT=3000
+      # Connect to Floci using its container name on the shared network
+      - AWS_ENDPOINT=http://floci_local:4566
+      - AWS_REGION=us-east-1
+      - AWS_ACCESS_KEY_ID=test
+      - AWS_SECRET_ACCESS_KEY=test
+      # RDS simulation host
+      - DB_HOST=floci-rds-floci-instagram-db
+    networks:
+      - shared_infra_network
+
+networks:
+  shared_infra_network:
+    name: infrastructure_default
+    external: true
