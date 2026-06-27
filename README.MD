@@ -65,6 +65,28 @@ chmod +x alb-setup.sh
 
 ---
 
+## 🎨 Phase 4: Frontend Interface
+
+```bash
+# 1. Start the Astro Development Server inside Docker
+cd frontend/
+docker compose up -d
+# Open http://localhost:4321 in your browser!
+```
+
+---
+
+## 📊 Phase 5: Observability & Monitoring (CloudWatch)
+
+```bash
+# 1. Provision CloudWatch Log Groups and Alarms
+cd infrastructure/
+chmod +x cloudwatch-setup.sh
+./cloudwatch-setup.sh
+```
+
+---
+
 ## ✅ Verification & Testing
 
 Once you have executed all the phases above, run these commands from the root directory to verify your infrastructure is working perfectly.
@@ -88,6 +110,10 @@ aws --endpoint-url=http://localhost:4566 s3 ls
 # 5. ✉️ Verify SQS Queue (Should print 0 messages)
 echo -e "\n=== SQS Queue Status ==="
 aws --endpoint-url=http://localhost:4566 sqs get-queue-attributes --queue-url $SQS_QUEUE_URL --attribute-names ApproximateNumberOfMessages --query 'Attributes'
+
+# 6. 📊 Verify CloudWatch Alarm (Should be OK or INSUFFICIENT_DATA)
+echo -e "\n=== CloudWatch Alarm Status ==="
+aws --endpoint-url=http://localhost:4566 cloudwatch describe-alarms --alarm-names sqs-photo-queue-backed-up --query 'MetricAlarms[0].StateValue' --output text
 ```
 
 ---
@@ -164,11 +190,15 @@ graph TD
 When you are done testing, you can cleanly shut down the entire infrastructure and backend to free up your computer's memory.
 
 ```bash
-# 1. Stop the Backend API
+# 1. Stop the Frontend
+cd frontend/
+docker compose down
+
+# 2. Stop the Backend API
 cd backend/
 docker compose down
 
-# 2. Stop the Floci AWS Emulator
+# 3. Stop the Floci AWS Emulator
 cd ../infrastructure/
 docker compose down
 ```
@@ -187,5 +217,9 @@ docker compose up -d
 
 # 3. Start the Backend API
 cd ../backend/
+docker compose up -d
+
+# 4. Start the Frontend App
+cd ../frontend/
 docker compose up -d
 ```

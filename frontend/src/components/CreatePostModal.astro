@@ -1,0 +1,192 @@
+---
+---
+<div id="upload-modal" class="fixed inset-0 z-[100] flex items-center justify-center hidden opacity-0 transition-opacity duration-300">
+    <!-- Backdrop -->
+    <div class="absolute inset-0 bg-black/60 backdrop-blur-sm" id="modal-backdrop"></div>
+    
+    <!-- Modal Content -->
+    <div class="glass-card relative w-full max-w-md p-6 rounded-3xl transform scale-95 transition-transform duration-300" id="modal-content">
+        <button id="close-modal-btn" class="absolute top-4 right-4 text-white/50 hover:text-white transition-colors cursor-pointer">
+            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="w-6 h-6">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+            </svg>
+        </button>
+
+        <h2 class="text-xl font-bold text-white mb-6">Create new post</h2>
+
+        <div id="drop-zone" class="w-full aspect-square border-2 border-dashed border-white/20 rounded-2xl flex flex-col items-center justify-center bg-white/5 hover:bg-white/10 transition-colors cursor-pointer relative overflow-hidden mb-6">
+            
+            <div id="upload-prompt" class="flex flex-col items-center pointer-events-none">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-12 w-12 text-white/50 mb-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+                </svg>
+                <p class="text-white font-medium">Click or drag photo here</p>
+            </div>
+
+            <!-- Image Preview -->
+            <img id="image-preview" class="absolute inset-0 w-full h-full object-cover hidden" />
+            <input type="file" id="file-input" class="hidden" accept="image/jpeg, image/png, image/webp" />
+        </div>
+
+        <button id="share-btn" disabled class="w-full bg-gradient-to-r from-brand to-violet-500 hover:from-brand-hover hover:to-violet-400 disabled:opacity-50 disabled:cursor-not-allowed text-white font-medium py-3 rounded-xl transition-all shadow-lg flex justify-center items-center gap-2 cursor-pointer">
+            <span id="share-text">Share to Feed</span>
+            <svg id="share-spinner" class="animate-spin h-5 w-5 text-white hidden" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+            </svg>
+        </button>
+        <p id="upload-error" class="text-red-400 text-sm hidden mt-4 text-center"></p>
+    </div>
+</div>
+
+<script>
+    const API_URL = import.meta.env.PUBLIC_API_URL;
+    let selectedFile = null;
+
+    document.addEventListener('DOMContentLoaded', () => {
+        const modal = document.getElementById('upload-modal');
+        const backdrop = document.getElementById('modal-backdrop');
+        const content = document.getElementById('modal-content');
+        const closeBtn = document.getElementById('close-modal-btn');
+        const navUploadBtn = document.getElementById('nav-upload-btn');
+        
+        const dropZone = document.getElementById('drop-zone');
+        const fileInput = document.getElementById('file-input');
+        const uploadPrompt = document.getElementById('upload-prompt');
+        const imagePreview = document.getElementById('image-preview');
+        
+        const shareBtn = document.getElementById('share-btn');
+        const shareText = document.getElementById('share-text');
+        const shareSpinner = document.getElementById('share-spinner');
+        const uploadError = document.getElementById('upload-error');
+
+        // Modal Open/Close Logic
+        const openModal = () => {
+            modal.classList.remove('hidden');
+            // Tiny delay to allow CSS transitions to trigger
+            setTimeout(() => {
+                modal.classList.remove('opacity-0');
+                content.classList.remove('scale-95');
+                content.classList.add('scale-100');
+            }, 10);
+        };
+
+        const closeModal = () => {
+            modal.classList.add('opacity-0');
+            content.classList.remove('scale-100');
+            content.classList.add('scale-95');
+            setTimeout(() => {
+                modal.classList.add('hidden');
+                resetForm();
+            }, 300);
+        };
+
+        if(navUploadBtn) navUploadBtn.addEventListener('click', openModal);
+        closeBtn.addEventListener('click', closeModal);
+        backdrop.addEventListener('click', closeModal);
+
+        // File Selection Logic
+        const handleFile = (file) => {
+            if (!file || !file.type.startsWith('image/')) {
+                uploadError.textContent = "Please select a valid image file.";
+                uploadError.classList.remove('hidden');
+                return;
+            }
+            selectedFile = file;
+            uploadError.classList.add('hidden');
+            
+            // Show preview
+            const objectUrl = URL.createObjectURL(file);
+            imagePreview.src = objectUrl;
+            imagePreview.classList.remove('hidden');
+            uploadPrompt.classList.add('hidden');
+            
+            // Enable submit button
+            shareBtn.disabled = false;
+        };
+
+        dropZone.addEventListener('click', () => fileInput.click());
+        fileInput.addEventListener('change', (e) => handleFile(e.target.files[0]));
+        
+        dropZone.addEventListener('dragover', (e) => { e.preventDefault(); dropZone.classList.add('border-white'); });
+        dropZone.addEventListener('dragleave', (e) => { e.preventDefault(); dropZone.classList.remove('border-white'); });
+        dropZone.addEventListener('drop', (e) => {
+            e.preventDefault();
+            dropZone.classList.remove('border-white');
+            if (e.dataTransfer.files.length) handleFile(e.dataTransfer.files[0]);
+        });
+
+        const resetForm = () => {
+            selectedFile = null;
+            fileInput.value = '';
+            imagePreview.classList.add('hidden');
+            imagePreview.src = '';
+            uploadPrompt.classList.remove('hidden');
+            shareBtn.disabled = true;
+            uploadError.classList.add('hidden');
+        };
+
+        // The Cloud Upload Logic (3 Steps)
+        shareBtn.addEventListener('click', async () => {
+            if (!selectedFile) return;
+
+            const userId = localStorage.getItem('user_id');
+            if (!userId) {
+                window.location.href = '/login';
+                return;
+            }
+
+            // UI Loading State
+            shareBtn.disabled = true;
+            shareText.textContent = 'Uploading to S3...';
+            shareSpinner.classList.remove('hidden');
+            uploadError.classList.add('hidden');
+
+            try {
+                // STEP 1: Get Presigned URL from Backend
+                const presignRes = await fetch(`${API_URL}/posts/upload-url?filename=${encodeURIComponent(selectedFile.name)}`);
+                if (!presignRes.ok) throw new Error('Failed to get secure upload URL');
+                const { uploadUrl, key } = await presignRes.json();
+
+                // STEP 2: Direct PUT to S3 Bucket (Bypassing Backend)
+                const s3Res = await fetch(uploadUrl, {
+                    method: 'PUT',
+                    body: selectedFile,
+                    headers: {
+                        'Content-Type': selectedFile.type
+                    }
+                });
+                
+                if (!s3Res.ok) throw new Error('Failed to upload image directly to S3');
+
+                shareText.textContent = 'Finalizing...';
+
+                // STEP 3: Confirm with Backend
+                const confirmRes = await fetch(`${API_URL}/posts`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        user_id: userId,
+                        image_key: key
+                    })
+                });
+
+                if (!confirmRes.ok) throw new Error('Failed to save post to database');
+
+                // Success! Close modal and refresh feed
+                closeModal();
+                window.location.reload();
+
+            } catch (error) {
+                console.error(error);
+                uploadError.textContent = error.message || "An unexpected error occurred.";
+                uploadError.classList.remove('hidden');
+                
+                // Reset UI
+                shareText.textContent = 'Share to Feed';
+                shareSpinner.classList.add('hidden');
+                shareBtn.disabled = false;
+            }
+        });
+    });
+</script>

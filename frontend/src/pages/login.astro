@@ -1,0 +1,110 @@
+---
+import Layout from '../layouts/Layout.astro';
+---
+
+<Layout title="Login">
+    <div class="flex flex-col items-center justify-center min-h-[70vh]">
+        <div class="glass-card p-8 rounded-2xl w-full max-w-sm flex flex-col items-center text-center">
+            
+            <div class="w-16 h-16 bg-gradient-to-tr from-brand to-violet-400 rounded-2xl mb-6 flex items-center justify-center shadow-lg shadow-purple-500/20">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-8 w-8 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z" />
+                </svg>
+            </div>
+
+            <h1 class="text-2xl font-bold mb-2">Welcome Back</h1>
+            <p class="text-text-muted text-sm mb-8">Enter a username to join the cloud.</p>
+
+            <form id="login-form" class="w-full flex flex-col gap-4">
+                <div>
+                    <input 
+                        type="text" 
+                        id="username" 
+                        placeholder="Username" 
+                        required
+                        class="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-white placeholder-white/40 focus:outline-none focus:ring-2 focus:ring-brand transition-all"
+                    />
+                </div>
+                
+                <button 
+                    type="submit" 
+                    id="submit-btn"
+                    class="w-full bg-gradient-to-r from-brand to-violet-500 hover:from-brand-hover hover:to-violet-400 text-white font-medium py-3 rounded-xl transition-all shadow-lg shadow-purple-500/25 flex justify-center items-center gap-2 cursor-pointer"
+                >
+                    <span id="btn-text">Enter LocalGram</span>
+                    <svg id="btn-spinner" class="animate-spin h-5 w-5 text-white hidden" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                    </svg>
+                </button>
+                <p id="error-message" class="text-red-400 text-sm hidden mt-2"></p>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        // Use Astro's import.meta.env to access the environment variable
+        const API_URL = import.meta.env.PUBLIC_API_URL;
+        
+        document.addEventListener('DOMContentLoaded', () => {
+            // If already logged in, redirect to feed
+            if (localStorage.getItem('user_id')) {
+                window.location.href = '/';
+                return;
+            }
+
+            const form = document.getElementById('login-form');
+            const submitBtn = document.getElementById('submit-btn');
+            const btnText = document.getElementById('btn-text');
+            const btnSpinner = document.getElementById('btn-spinner');
+            const errorMsg = document.getElementById('error-message');
+            
+            form.addEventListener('submit', async (e) => {
+                e.preventDefault();
+                const username = document.getElementById('username').value.trim();
+                
+                if (!username) return;
+
+                // UI Loading State
+                btnText.textContent = 'Authenticating...';
+                btnSpinner.classList.remove('hidden');
+                submitBtn.disabled = true;
+                errorMsg.classList.add('hidden');
+
+                try {
+                    // Send POST request to backend
+                    const response = await fetch(`${API_URL}/users`, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json'
+                        },
+                        body: JSON.stringify({ username })
+                    });
+
+                    if (!response.ok) {
+                        throw new Error('Failed to connect to backend.');
+                    }
+
+                    const data = await response.json();
+
+                    // Save UUID and Username in browser memory
+                    localStorage.setItem('user_id', data.id);
+                    localStorage.setItem('username', username);
+
+                    // Redirect to Main Feed
+                    window.location.href = '/';
+                    
+                } catch (error) {
+                    errorMsg.textContent = "Error connecting to the API. Is your backend running?";
+                    errorMsg.classList.remove('hidden');
+                    
+                    // Reset UI State
+                    btnText.textContent = 'Enter LocalGram';
+                    btnSpinner.classList.add('hidden');
+                    submitBtn.disabled = false;
+                }
+            });
+        });
+    </script>
+</Layout>

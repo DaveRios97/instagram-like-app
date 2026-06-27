@@ -1,0 +1,75 @@
+---
+import '../styles/global.css';
+import CreatePostModal from '../components/CreatePostModal.astro';
+
+interface Props {
+	title: string;
+}
+
+const { title } = Astro.props;
+---
+
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="UTF-8" />
+		<meta name="description" content="A premium cloud-native Instagram clone" />
+		<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+		<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+		<link rel="preconnect" href="https://fonts.googleapis.com">
+		<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+		<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+		<title>{title} | LocalGram</title>
+	</head>
+	<body class="min-h-screen flex flex-col items-center">
+        <!-- Persistent Top Navigation Bar -->
+		<nav class="w-full h-16 glass sticky top-0 z-50 flex items-center justify-center">
+            <div class="w-full max-w-4xl px-4 flex items-center justify-between">
+                <a href="/" class="text-xl font-bold tracking-tight bg-gradient-to-r from-brand to-violet-400 bg-clip-text text-transparent transition-transform hover:scale-105">
+                    LocalGram
+                </a>
+                
+                <div class="flex items-center gap-4">
+                    <!-- Upload Button Placeholder (Will trigger modal later) -->
+                    <button id="nav-upload-btn" class="px-4 py-2 bg-white/10 hover:bg-white/20 text-white text-sm font-medium rounded-full transition-colors hidden cursor-pointer">
+                        Upload Photo
+                    </button>
+                    <!-- Logout Button -->
+                    <button id="nav-logout-btn" class="text-sm text-text-muted hover:text-white transition-colors hidden cursor-pointer">
+                        Logout
+                    </button>
+                </div>
+            </div>
+        </nav>
+
+        <!-- Main Content Injection -->
+		<main class="w-full max-w-4xl px-4 py-8 flex-1">
+			<slot />
+		</main>
+
+        <CreatePostModal />
+
+        <script>
+            // Simple global client-side logic for the Navigation Bar
+            document.addEventListener('DOMContentLoaded', () => {
+                const userId = localStorage.getItem('user_id');
+                const uploadBtn = document.getElementById('nav-upload-btn');
+                const logoutBtn = document.getElementById('nav-logout-btn');
+
+                if (userId) {
+                    // User is logged in, show navbar actions
+                    if (uploadBtn) uploadBtn.classList.remove('hidden');
+                    if (logoutBtn) logoutBtn.classList.remove('hidden');
+
+                    if (logoutBtn) {
+                        logoutBtn.addEventListener('click', () => {
+                            localStorage.removeItem('user_id');
+                            localStorage.removeItem('username');
+                            window.location.href = '/login';
+                        });
+                    }
+                }
+            });
+        </script>
+	</body>
+</html>

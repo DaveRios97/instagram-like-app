@@ -1,0 +1,42 @@
+@import "tailwindcss";
+
+@theme {
+  --color-brand: oklch(0.65 0.25 295); /* A vibrant purple/pink */
+  --color-brand-hover: oklch(0.60 0.25 295);
+  
+  --color-bg-base: oklch(0.18 0.02 260); /* Deep slate/blue dark mode */
+  --color-bg-surface: oklch(0.25 0.03 260);
+  
+  --color-text-main: oklch(0.98 0.01 260);
+  --color-text-muted: oklch(0.70 0.02 260);
+
+  --font-sans: 'Inter', sans-serif;
+}
+
+@layer base {
+  body {
+    background-color: var(--color-bg-base);
+    color: var(--color-text-main);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    margin: 0;
+  }
+}
+
+/* Glassmorphism utility for modern premium components */
+@layer utilities {
+  .glass {
+    background: rgba(255, 255, 255, 0.05);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+  }
+  
+  .glass-card {
+    background: rgba(255, 255, 255, 0.03);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    box-shadow: 0 4px 30px rgba(0, 0, 0, 0.1);
+  }
+}

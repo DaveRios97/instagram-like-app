@@ -5,8 +5,8 @@ import sharp from "sharp";
 
 // Floci/LocalStack specific configuration for the SDK
 const awsConfig = {
-  // LocalStack injects LOCALSTACK_HOSTNAME into the Lambda container environment
-  endpoint: process.env.AWS_ENDPOINT || `http://${process.env.LOCALSTACK_HOSTNAME}:4566`,
+  // LocalStack injects LOCALSTACK_HOSTNAME into the Lambda container environment, but if missing fallback to floci_local
+  endpoint: process.env.AWS_ENDPOINT || `http://${process.env.LOCALSTACK_HOSTNAME || 'floci_local'}:4566`,
   region: process.env.AWS_REGION || "us-east-1",
   credentials: {
     accessKeyId: process.env.AWS_ACCESS_KEY_ID || "test",
@@ -33,8 +33,8 @@ async function getDbPool() {
 
   console.log("🔌 Lambda: Connecting to PostgreSQL...");
   dbPool = new Pool({
-    // Inside the Lambda container, the DB is hosted on Floci
-    host: process.env.DB_HOST || process.env.LOCALSTACK_HOSTNAME || "floci_local", 
+    // Inside the Lambda container, the DB is hosted on the isolated RDS container
+    host: process.env.DB_HOST || "floci-rds-floci-instagram-db", 
     port: 5432,
     database: "instagram_db",
     user: credentials.username,
@@ -91,7 +91,7 @@ export const handler = async (event) => {
       const putCommand = new PutObjectCommand({
         Bucket: "instagram-media-storage",
         Key: thumbnailKey,
-        Body: thumbnailBuffer,
+        Body: new Uint8Array(thumbnailBuffer),
         ContentType: "image/webp"
       });
       await s3Client.send(putCommand);

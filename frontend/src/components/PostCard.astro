@@ -1,0 +1,104 @@
+---
+interface Props {
+    post: {
+        id: string;
+        username: string;
+        image_key: string;
+        thumbnail_key: string | null;
+        created_at: string;
+    };
+}
+
+const { post } = Astro.props;
+const S3_BASE_URL = import.meta.env.PUBLIC_S3_BASE_URL || 'http://localhost:4566/instagram-media-storage';
+
+// Format the date nicely
+const dateObj = new Date(post.created_at);
+const formattedDate = dateObj.toLocaleDateString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+
+// We use thumbnail if it exists, otherwise we show the loading state
+const imageUrl = post.thumbnail_key ? `${S3_BASE_URL}/${post.thumbnail_key}` : null;
+const isProcessing = !post.thumbnail_key;
+---
+
+<article class="glass-card rounded-2xl overflow-hidden w-full max-w-lg mx-auto mb-8 transition-transform hover:-translate-y-1 duration-300">
+    <!-- Header -->
+    <div class="p-4 flex items-center gap-3 border-b border-white/5">
+        <div class="w-10 h-10 rounded-full bg-gradient-to-tr from-brand to-violet-400 flex items-center justify-center text-white font-bold shadow-md">
+            {post.username.charAt(0).toUpperCase()}
+        </div>
+        <div class="flex-1">
+            <h3 class="font-semibold text-white tracking-tight">{post.username}</h3>
+            <p class="text-xs text-text-muted">{formattedDate}</p>
+        </div>
+    </div>
+
+    <!-- Image Area -->
+    <div class="w-full aspect-square bg-black/40 relative flex items-center justify-center overflow-hidden">
+        {imageUrl ? (
+            <img 
+                src={imageUrl} 
+                alt={`Photo by ${post.username}`}
+                class="w-full h-full object-cover animate-fade-in"
+                loading="lazy"
+            />
+        ) : (
+            <div class="flex flex-col items-center justify-center text-text-muted">
+                <svg class="animate-spin h-10 w-10 text-brand mb-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                    <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                    <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                </svg>
+                <p class="text-sm font-medium animate-pulse text-white/70">Processing image in Lambda...</p>
+            </div>
+        )}
+    </div>
+    
+    <!-- Footer -->
+    <div class="p-4 border-t border-white/5 bg-white/5">
+        <div class="flex gap-4 mb-2">
+            <button class="text-white hover:text-pink-400 transition-colors cursor-pointer">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-6 h-6">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M21 8.25c0-2.485-2.099-4.5-4.688-4.5-1.935 0-3.597 1.126-4.312 2.733-.715-1.607-2.377-2.733-4.313-2.733C5.1 3.75 3 5.765 3 8.25c0 7.22 9 12 9 12s9-4.78 9-12z" />
+                </svg>
+            </button>
+            <button class="text-white hover:text-blue-400 transition-colors cursor-pointer">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-6 h-6">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 20.25c4.97 0 9-3.694 9-8.25s-4.03-8.25-9-8.25S3 7.444 3 12c0 2.104.859 4.023 2.273 5.48.432.447.74 1.04.586 1.641a4.483 4.483 0 01-.923 1.785A5.969 5.969 0 006 21c1.282 0 2.47-.402 3.445-1.087.81.22 1.668.337 2.555.337z" />
+                </svg>
+            </button>
+        </div>
+        <p class="text-xs text-text-muted mt-2">ID: {post.id}</p>
+    </div>
+</article>
+
+<style>
+    .animate-fade-in {
+        animation: fadeIn 0.5s ease-in-out;
+    }
+    @keyframes fadeIn {
+        from { opacity: 0; }
+        to { opacity: 1; }
+    }
+</style>
+
+{isProcessing && (
+    <script define:vars={{ postId: post.id, apiUrl: import.meta.env.PUBLIC_API_URL || 'http://localhost:3000' }}>
+        // Short-polling: quietly check the backend every 3 seconds
+        const interval = setInterval(async () => {
+            try {
+                const res = await fetch(`${apiUrl}/posts`);
+                if (!res.ok) return;
+                const posts = await res.json();
+                const myPost = posts.find(p => p.id === postId);
+                
+                // If the backend finally has the thumbnail key, the Lambda finished!
+                if (myPost && myPost.thumbnail_key) {
+                    clearInterval(interval);
+                    window.location.reload();
+                }
+            } catch (e) {
+                console.error("Polling error:", e);
+            }
+        }, 3000);
+    </script>
+)}

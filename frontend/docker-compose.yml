@@ -1,0 +1,24 @@
+services:
+  frontend:
+    build: .
+    container_name: instagram_frontend
+    ports:
+      - "4321:4321"
+    volumes:
+      # Mount the local folder so changes sync instantly without rebuilding
+      - .:/app
+      - /app/node_modules
+    environment:
+      # Client-side (Browser) API URL
+      - PUBLIC_API_URL=http://localhost:3000
+      # Server-side (Astro backend) API URL
+      - INTERNAL_API_URL=http://instagram_backend:3000
+      # S3 Endpoint for the Browser
+      - PUBLIC_S3_BASE_URL=http://localhost:4566/instagram-media-storage
+    networks:
+      - shared_infra_network
+
+networks:
+  shared_infra_network:
+    name: infrastructure_default
+    external: true

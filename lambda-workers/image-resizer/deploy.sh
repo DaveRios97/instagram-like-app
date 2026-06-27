@@ -34,12 +34,19 @@ if [ -z "$FUNCTION_EXISTS" ]; then
         --role "$ROLE_ARN" \
         --handler index.handler \
         --zip-file fileb://$ZIP_FILE \
-        --timeout 30 > /dev/null
+        --memory-size 1024 \
+        --timeout 60 > /dev/null
 else
     echo "🔄 Updating existing Lambda function code: $FUNCTION_NAME"
     aws --endpoint-url=$AWS_ENDPOINT lambda update-function-code \
         --function-name $FUNCTION_NAME \
         --zip-file fileb://$ZIP_FILE > /dev/null
+        
+    echo "⚙️ Updating existing Lambda function configuration..."
+    aws --endpoint-url=$AWS_ENDPOINT lambda update-function-configuration \
+        --function-name $FUNCTION_NAME \
+        --memory-size 1024 \
+        --timeout 60 > /dev/null
 fi
 
 echo "🔗 3. Configuring SQS trigger..."

@@ -75,7 +75,11 @@ app.get('/posts/upload-url', async (req, res) => {
     });
 
     // Generate a URL valid for 60 seconds
-    const uploadUrl = await getSignedUrl(s3Client, command, { expiresIn: 60 });
+    let uploadUrl = await getSignedUrl(s3Client, command, { expiresIn: 60 });
+    
+    // Cloud Networking Fix: The backend AWS SDK generates the URL using its internal Docker DNS (floci_local).
+    // But the browser is outside the Docker network. We must rewrite the URL to localhost so the browser can resolve it!
+    uploadUrl = uploadUrl.replace('floci_local', 'localhost');
     
     res.json({ uploadUrl, key: uniqueKey });
   } catch (error) {

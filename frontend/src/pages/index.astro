@@ -1,0 +1,65 @@
+---
+import Layout from '../layouts/Layout.astro';
+import PostCard from '../components/PostCard.astro';
+
+// Fetch posts from our Node.js backend
+// We use INTERNAL_API_URL for Docker server-side fetching, and PUBLIC_API_URL for the browser.
+const API_URL = import.meta.env.INTERNAL_API_URL || (typeof process !== 'undefined' ? process.env.INTERNAL_API_URL : null) || import.meta.env.PUBLIC_API_URL || 'http://localhost:3000';
+let posts = [];
+let fetchError = false;
+
+try {
+    const response = await fetch(`${API_URL}/posts`);
+    if (response.ok) {
+        posts = await response.json();
+    } else {
+        fetchError = true;
+    }
+} catch (e) {
+    console.error("Failed to fetch posts:", e);
+    fetchError = true;
+}
+---
+
+<Layout title="Feed">
+    <div class="w-full flex flex-col items-center pb-20 pt-4">
+        
+        {fetchError && (
+            <div class="w-full max-w-lg bg-red-500/20 border border-red-500/50 text-red-200 p-4 rounded-xl mb-8 text-center">
+                <p class="font-bold">Cannot connect to backend API!</p>
+                <p class="text-sm mt-1">Make sure your Node.js server is running on port 3000.</p>
+            </div>
+        )}
+
+        {!fetchError && posts.length === 0 && (
+            <div class="glass-card p-12 rounded-3xl w-full max-w-lg text-center mt-12 flex flex-col items-center">
+                <div class="w-24 h-24 bg-white/5 rounded-full flex items-center justify-center mb-6 shadow-inner">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-12 w-12 text-white/40" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
+                    </svg>
+                </div>
+                <h2 class="text-2xl font-bold text-white mb-2 tracking-tight">No photos yet</h2>
+                <p class="text-text-muted mb-8">Be the first to upload a photo to the cloud!</p>
+            </div>
+        )}
+
+        {!fetchError && posts.length > 0 && (
+            <div class="w-full flex flex-col gap-6">
+                {posts.map((post: any) => (
+                    <PostCard post={post} />
+                ))}
+            </div>
+        )}
+    </div>
+
+    <!-- Security Check Script -->
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const userId = localStorage.getItem('user_id');
+            if (!userId) {
+                // Not logged in, kick to login page instantly
+                window.location.href = '/login';
+            }
+        });
+    </script>
+</Layout>
