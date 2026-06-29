@@ -3,7 +3,7 @@ version: '3.8'
 services:
   api:
     build: .
-    container_name: instagram_backend
+    container_name: flocigram_backend
     ports:
       - "3000:3000"
     volumes:
@@ -17,7 +17,7 @@ services:
       - AWS_ACCESS_KEY_ID=test
       - AWS_SECRET_ACCESS_KEY=test
       # RDS simulation host
-      - DB_HOST=floci-rds-floci-instagram-db
+      - DB_HOST=floci-rds-flocigram-db
     networks:
       - shared_infra_network
 

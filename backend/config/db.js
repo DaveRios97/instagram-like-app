@@ -12,7 +12,7 @@ export async function getDbPool() {
     console.log("🔒 Fetching database credentials from AWS Secrets Manager...");
     
     // 1. Fetch the credentials securely
-    const command = new GetSecretValueCommand({ SecretId: "floci/instagram/db-credentials" });
+    const command = new GetSecretValueCommand({ SecretId: "floci/flocigram/db-credentials" });
     const response = await secretsClient.send(command);
     
     // The secret string is stored as JSON
@@ -24,7 +24,7 @@ export async function getDbPool() {
     const pool = new Pool({
       host: process.env.DB_HOST || "localhost", 
       port: 5432,
-      database: "instagram_db", // The DB we will create in Floci RDS
+      database: "flocigram_db", // The DB we will create in Floci RDS
       user: credentials.username,
       password: credentials.password,
       ssl: false // SSL disabled for local emulator environment

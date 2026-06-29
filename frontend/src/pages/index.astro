@@ -52,13 +52,28 @@ try {
         )}
     </div>
 
-    <!-- Security Check Script -->
+    <!-- Auto-Login Script -->
     <script>
-        document.addEventListener('DOMContentLoaded', () => {
-            const userId = localStorage.getItem('user_id');
+        document.addEventListener('DOMContentLoaded', async () => {
+            let userId = localStorage.getItem('user_id');
             if (!userId) {
-                // Not logged in, kick to login page instantly
-                window.location.href = '/login';
+                // Auto create a guest user
+                try {
+                    const API_URL = import.meta.env.PUBLIC_API_URL || 'http://localhost:3000';
+                    const response = await fetch(`${API_URL}/users`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ username: 'guest_' + Math.floor(Math.random() * 10000) })
+                    });
+                    const data = await response.json();
+                    if (data.id) {
+                        localStorage.setItem('user_id', data.id);
+                        localStorage.setItem('username', data.username);
+                        window.location.reload(); // Reload to show upload button
+                    }
+                } catch (e) {
+                    console.error("Failed to auto-login:", e);
+                }
             }
         });
     </script>

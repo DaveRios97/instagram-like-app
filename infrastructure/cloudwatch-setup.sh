@@ -12,7 +12,7 @@ aws_cmd() {
 echo "📊 [CloudWatch] Provisioning Observability & Alarms..."
 
 # 1. Set Log Group Retention
-LOG_GROUP_NAME="/aws/lambda/instagram-image-resizer"
+LOG_GROUP_NAME="/aws/lambda/flocigram-image-resizer"
 echo "➕ Configuring 14-day retention policy for $LOG_GROUP_NAME..."
 
 # Create log group if it doesn't exist (LocalStack creates it on first invocation, but good practice to ensure it exists)
@@ -25,7 +25,7 @@ aws_cmd logs put-retention-policy \
 echo "✅ Log retention policy set."
 
 # 2. Create SQS Queue Depth Alarm
-ALARM_NAME="sqs-photo-queue-backed-up"
+ALARM_NAME="flocigram-sqs-backed-up"
 echo "➕ Configuring CloudWatch Alarm for SQS Queue..."
 
 # Check if alarm already exists (LocalStack sometimes returns 'None' or empty for missing alarms depending on version)
@@ -42,7 +42,7 @@ if [[ "$ALARM_EXISTS" == "None" || -z "$ALARM_EXISTS" || "$ALARM_EXISTS" == "nul
         --threshold 5 \
         --comparison-operator "GreaterThanThreshold" \
         --evaluation-periods 1 \
-        --dimensions "Name=QueueName,Value=photo-processing-queue" > /dev/null
+        --dimensions "Name=QueueName,Value=flocigram-photo-queue" > /dev/null
     
     echo "✅ CloudWatch Alarm '$ALARM_NAME' successfully created!"
 else

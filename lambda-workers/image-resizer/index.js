@@ -27,16 +27,16 @@ async function getDbPool() {
   if (dbPool) return dbPool;
 
   console.log("🔒 Lambda: Fetching database credentials from Secrets Manager...");
-  const command = new GetSecretValueCommand({ SecretId: "floci/instagram/db-credentials" });
+  const command = new GetSecretValueCommand({ SecretId: "floci/flocigram/db-credentials" });
   const response = await secretsClient.send(command);
   const credentials = JSON.parse(response.SecretString);
 
   console.log("🔌 Lambda: Connecting to PostgreSQL...");
   dbPool = new Pool({
     // Inside the Lambda container, the DB is hosted on the isolated RDS container
-    host: process.env.DB_HOST || "floci-rds-floci-instagram-db", 
+    host: process.env.DB_HOST || "floci-rds-flocigram-db", 
     port: 5432,
-    database: "instagram_db",
+    database: "flocigram_db",
     user: credentials.username,
     password: credentials.password,
     ssl: false 
@@ -66,17 +66,21 @@ export const handler = async (event) => {
       const messageBody = JSON.parse(record.body);
       const { postId, imageKey } = messageBody;
 
-      console.log(`📥 Processing Post ID: ${postId}, Image Key: ${imageKey}`);
+      console.log(`\n--------------------------------------------------`);
+      console.log(`📥 [LAMBDA] PROCESSING NEW PHOTO`);
+      console.log(`--------------------------------------------------`);
+      console.log(`Post ID:   ${postId}`);
+      console.log(`Image Key: ${imageKey}`);
 
       // 3. Download the original heavy image from S3
       const getCommand = new GetObjectCommand({
-        Bucket: "instagram-media-storage",
+        Bucket: "flocigram-media-storage",
         Key: imageKey
       });
       const { Body } = await s3Client.send(getCommand);
       const originalBuffer = await streamToBuffer(Body);
       
-      console.log(`🖼️ Downloaded image. Size: ${originalBuffer.length} bytes`);
+      console.log(`🖼️  Downloaded image. Size: ${originalBuffer.length} bytes`);
 
       // 4. Resize and convert to WebP using sharp
       const thumbnailBuffer = await sharp(originalBuffer)
@@ -84,12 +88,12 @@ export const handler = async (event) => {
         .webp({ quality: 80 })
         .toBuffer();
 
-      console.log(`✂️ Resized image. New Size: ${thumbnailBuffer.length} bytes`);
+      console.log(`✂️  Resized image. New Size: ${thumbnailBuffer.length} bytes`);
 
       // 5. Upload the lightweight thumbnail back to S3
       const thumbnailKey = `thumbnails/${postId}.webp`;
       const putCommand = new PutObjectCommand({
-        Bucket: "instagram-media-storage",
+        Bucket: "flocigram-media-storage",
         Key: thumbnailKey,
         Body: new Uint8Array(thumbnailBuffer),
         ContentType: "image/webp"
@@ -104,7 +108,8 @@ export const handler = async (event) => {
         [thumbnailKey, postId]
       );
       
-      console.log(`✅ Successfully updated database for Post ID: ${postId}`);
+      console.log(`✅ Successfully updated database!`);
+      console.log(`--------------------------------------------------\n`);
     }
 
     return { statusCode: 200, body: "Images processed successfully" };

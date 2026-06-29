@@ -21,31 +21,37 @@ if [ -z "$SUBNET_PRIVATE" ] || [ -z "$SG_DATABASE" ]; then
     exit 1
 fi
 
-# 2. Create DB Subnet Group
+# 2. Fetch Credentials from Secrets Manager
+echo "🔐 Fetching DB credentials from Secrets Manager..."
+DB_SECRET_JSON=$(aws_cmd secretsmanager get-secret-value --secret-id "floci/flocigram/db-credentials" --query 'SecretString' --output text)
+DB_USER=$(echo "$DB_SECRET_JSON" | jq -r '.username')
+DB_PASS=$(echo "$DB_SECRET_JSON" | jq -r '.password')
+
+# 3. Create DB Subnet Group
 echo "➕ Creating DB Subnet Group..."
 aws_cmd rds create-db-subnet-group \
-    --db-subnet-group-name "instagram-db-subnet-group" \
-    --db-subnet-group-description "Private subnet group for Instagram RDS" \
+    --db-subnet-group-name "flocigram-db-subnet-group" \
+    --db-subnet-group-description "Private subnet group for Flocigram RDS" \
     --subnet-ids "$SUBNET_PRIVATE" > /dev/null 2>&1 || echo "✅ Subnet group already exists."
 
-# 3. Provision RDS Instance
-echo "➕ Provisioning PostgreSQL RDS Instance (floci-instagram-db)..."
+# 4. Provision RDS Instance
+echo "➕ Provisioning PostgreSQL RDS Instance (flocigram-db)..."
 aws_cmd rds create-db-instance \
-    --db-instance-identifier "floci-instagram-db" \
+    --db-instance-identifier "flocigram-db" \
     --db-instance-class "db.t3.micro" \
     --engine "postgres" \
-    --master-username "postgres_admin" \
-    --master-user-password "FlociSecurePassword2026!" \
-    --db-name "instagram_db" \
+    --master-username "$DB_USER" \
+    --master-user-password "$DB_PASS" \
+    --db-name "flocigram_db" \
     --vpc-security-group-ids "$SG_DATABASE" \
-    --db-subnet-group-name "instagram-db-subnet-group" \
+    --db-subnet-group-name "flocigram-db-subnet-group" \
     --allocated-storage 20 > /dev/null 2>&1 || echo "✅ RDS instance already exists."
 
 echo "⏳ Waiting for RDS instance to become available..."
-aws_cmd rds wait db-instance-available --db-instance-identifier "floci-instagram-db"
+aws_cmd rds wait db-instance-available --db-instance-identifier "flocigram-db"
 
-# 4. Extract and Save Endpoint
-RDS_ENDPOINT=$(aws_cmd rds describe-db-instances --db-instance-identifier "floci-instagram-db" --query 'DBInstances[0].Endpoint.Address' --output text)
+# 5. Extract and Save Endpoint
+RDS_ENDPOINT=$(aws_cmd rds describe-db-instances --db-instance-identifier "flocigram-db" --query 'DBInstances[0].Endpoint.Address' --output text)
 echo "✅ RDS Endpoint: $RDS_ENDPOINT"
 
 # Update .env.infra
@@ -56,28 +62,28 @@ echo "📜 [RDS] Initializing Database Schema..."
 # We run psql via a temporary Docker container inside the same network as the database
 docker run --rm --network infrastructure_default \
     -v $(pwd)/../database/schema.sql:/schema.sql \
-    -e PGPASSWORD="FlociSecurePassword2026!" \
-    postgres:16-alpine psql -h floci-rds-floci-instagram-db -U postgres_admin -d instagram_db -f /schema.sql
+    -e PGPASSWORD="$DB_PASS" \
+    postgres:16-alpine psql -h floci-rds-flocigram-db -U "$DB_USER" -d flocigram_db -f /schema.sql
 
 echo "📦 [S3] Provisioning Storage..."
 
-echo "➕ Creating S3 Bucket (instagram-media-storage)..."
+echo "➕ Creating S3 Bucket (flocigram-media-storage)..."
 aws_cmd s3api create-bucket \
-    --bucket instagram-media-storage > /dev/null 2>&1 || echo "✅ Bucket already exists."
+    --bucket flocigram-media-storage > /dev/null 2>&1 || echo "✅ Bucket already exists."
 
 echo "➕ Applying CORS configuration to S3..."
 aws_cmd s3api put-bucket-cors \
-    --bucket instagram-media-storage \
+    --bucket flocigram-media-storage \
     --cors-configuration file://cors-config.json
 
 echo "✉️ [SQS] Provisioning Messaging Queue..."
 
-echo "➕ Creating SQS Queue (photo-processing-queue)..."
+echo "➕ Creating SQS Queue (flocigram-photo-queue)..."
 aws_cmd sqs create-queue \
-    --queue-name photo-processing-queue > /dev/null 2>&1 || echo "✅ Queue already exists."
+    --queue-name flocigram-photo-queue > /dev/null 2>&1 || echo "✅ Queue already exists."
 
 # Get Queue URL
-SQS_QUEUE_URL=$(aws_cmd sqs get-queue-url --queue-name photo-processing-queue --query 'QueueUrl' --output text 2>/dev/null)
+SQS_QUEUE_URL=$(aws_cmd sqs get-queue-url --queue-name flocigram-photo-queue --query 'QueueUrl' --output text 2>/dev/null)
 echo "✅ SQS Queue URL: $SQS_QUEUE_URL"
 
 # Update .env.infra

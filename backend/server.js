@@ -11,12 +11,28 @@ const app = express();
 app.use(cors());
 app.use(express.json());
 
+// ==========================================
+// ALB SECURITY AUDIT MIDDLEWARE
+// ==========================================
+app.use((req, res, next) => {
+  const host = req.headers['host'] || '';
+  
+  if (host.includes('elb.localhost') || host.startsWith('172.')) {
+    console.log(`✅ [ALB Verified] Request routed by ALB | Host: ${host} | ${req.method} ${req.url}`);
+  } else if (host === 'flocigram_backend:3000') {
+    console.log(`🔵 [INTERNAL SSR] Safe Server-to-Server call | Host: ${host} | ${req.method} ${req.url}`);
+  } else {
+    console.log(`⚠️  [DIRECT ACCESS] Suspicious traffic bypassed ALB | Host: ${host} | ${req.method} ${req.url}`);
+  }
+  next();
+});
+
 const PORT = process.env.PORT || 3000;
-const S3_BUCKET = 'instagram-media-storage';
+const S3_BUCKET = 'flocigram-media-storage';
 
 // In LocalStack/Floci, the default account ID is usually 000000000000
 const AWS_ENDPOINT = process.env.AWS_ENDPOINT || 'http://localhost:4566';
-const SQS_QUEUE_URL = `${AWS_ENDPOINT}/000000000000/photo-processing-queue`;
+const SQS_QUEUE_URL = `${AWS_ENDPOINT}/000000000000/flocigram-photo-queue`;
 
 let dbPool;
 

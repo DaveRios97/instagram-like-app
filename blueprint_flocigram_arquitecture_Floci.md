@@ -1,6 +1,6 @@
-# Blueprint de Arquitectura: Clon de Instagram en AWS Local (Floci)
+# Blueprint de Arquitectura: Applicacion similar a Instagram en AWS Local (Flocigram)
 
-Este documento contiene la especificación técnica avanzada y el plan de ejecución paso a paso para construir un clon de Instagram aislado, seguro y desacoplado utilizando el emulador local **Floci**, enfocado en un flujo de aprendizaje 100% manual mediante comandos de AWS CLI automatizados de forma eficiente e idempotente.
+Este documento contiene la especificación técnica avanzada y el plan de ejecución paso a paso para construir una aplicacion similar a Instagram aislado, seguro y desacoplado utilizando el emulador local **Floci**, enfocado en un flujo de aprendizaje 100% manual mediante comandos de AWS CLI automatizados de forma eficiente e idempotente.
 
 ## 1. Especificación Técnica de la Arquitectura
 
@@ -80,15 +80,15 @@ alias aws-local="aws --endpoint-url=$AWS_ENDPOINT"
    * Diseñar y registrar las políticas JSON correspondientes para el rol de tu backend (`ec2-policy.json`).
    * Diseñar la política para la Lambda (`lambda-policy.json`), asegurando permisos explícitos para el consumo y borrado de mensajes en SQS (`sqs:ReceiveMessage`, `sqs:DeleteMessage`), así como la descarga y subida de objetos en S3 (`s3:GetObject`, `s3:PutObject`).
 4. **Security Groups (Firewalls Lógicos):**
-   * `SG-ALB`: Permitir tráfico entrante en puerto 80.
-   * `SG-Backend`: Permitir tráfico solo si proviene del `SG-ALB`.
-   * `SG-Database`: Permitir tráfico en puerto 5432 solo si proviene del `SG-Backend`.
+   * `flocigram-sg-alb`: Permitir tráfico entrante en puerto 80.
+   * `flocigram-sg-backend`: Permitir tráfico solo si proviene del `flocigram-sg-alb`.
+   * `flocigram-sg-database`: Permitir tráfico en puerto 5432 solo si proviene del `flocigram-sg-backend`.
 
 ### 🔹 Fase 2: Capa de Persistencia y Mensajería (RDS, S3 & SQS)
 1. **Persistencia de Datos (RDS Puro):** Crear un grupo de subredes de base de datos con tus subredes privadas e instanciar la base de datos usando `aws rds create-db-instance`. *Verificar en la terminal que Floci levante automáticamente el contenedor de Postgres mapeado de forma interna.*
-2. **Almacenamiento de Archivos y Control de Acceso (S3 & CORS):** * Crear el bucket de **Amazon S3** (`instagram-media-storage`).
+2. **Almacenamiento de Archivos y Control de Acceso (S3 & CORS):** * Crear el bucket de **Amazon S3** (`flocigram-media-storage`).
    * Aplicar un archivo de configuración de CORS (`cors-config.json`) al bucket mediante el CLI para permitir que el frontend local (ej. `http://localhost:5173`) consuma o suba recursos directamente sin bloqueos del navegador.
-3. **Sistema de Colas:** Crear la cola estándar en **Amazon SQS** (`photo-processing-queue`) que recibirá las tareas de redimensionamiento.
+3. **Sistema de Colas:** Crear la cola estándar en **Amazon SQS** (`flocigram-photo-queue`) que recibirá las tareas de redimensionamiento.
 
 ### 🔹 Fase 3: Lógica de Cómputo y Balanceo (EC2, Lambda & ALB)
 1. **El Trabajador Asíncrono (Lambda con Sharp):** * Desarrollar el script de Node.js encargado de escuchar los eventos de SQS. El paquete debe incluir la librería **Sharp** para la manipulación de imágenes.
@@ -154,7 +154,7 @@ echo "VPC_ID=$VPC_ID" > .env.infra
 ### 4.4 Flujo Interno de Procesamiento de Imágenes (Sharp)
 La Lambda no cuenta con almacenamiento persistente pesado, por lo que el procesamiento se realiza optimizando los flujos en memoria:
 1. **Lectura del Evento:** La Lambda se dispara con un array de registros de SQS que contienen la información del objeto modificado en S3.
-2. **Descarga Temporal:** Descarga el buffer de la imagen original desde el bucket `instagram-media-storage`.
+2. **Descarga Temporal:** Descarga el buffer de la imagen original desde el bucket `flocigram-media-storage`.
 3. **Procesamiento de Píxeles (Sharp):** Utiliza la librería para redimensionar la imagen a dimensiones estándar de feed (ej. 1080x1080 píxeles, formato WebP con compresión al 80% para optimizar la transferencia de red).
 4. **Almacenamiento Final:** Sube el buffer resultante de Sharp de vuelta a S3 bajo un prefijo estructurado (ej. `thumbnails/`).
 5. **Confirmación:** Elimina el mensaje de la cola SQS al concluir con éxito.
@@ -164,7 +164,7 @@ La Lambda no cuenta con almacenamiento persistente pesado, por lo que el procesa
 ## 5. Estructura del Repositorio Sugerida
 
 ```text
-instagram-clone-aws-local/
+flocigram-clone-aws-local/
 ├── infrastructure/              # Configuración y Scripts de AWS en Floci
 │   ├── docker-compose.yml       # Solo Floci + Docker Socket
 │   ├── network-setup.sh         # SCRIPT MANUAL 1: VPC, Subnets, ALB, SGs + jq

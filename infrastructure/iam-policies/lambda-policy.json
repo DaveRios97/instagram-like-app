@@ -8,7 +8,7 @@
         "sqs:DeleteMessage",
         "sqs:GetQueueAttributes"
       ],
-      "Resource": "*"
+      "Resource": "arn:aws:sqs:us-east-1:000000000000:flocigram-photo-queue"
     },
     {
       "Effect": "Allow",
@@ -16,21 +16,21 @@
         "s3:GetObject",
         "s3:PutObject"
       ],
-      "Resource": "*"
+      "Resource": "arn:aws:s3:::flocigram-media-storage/*"
     },
     {
       "Effect": "Allow",
       "Action": [
         "secretsmanager:GetSecretValue"
       ],
-      "Resource": "*"
+      "Resource": "arn:aws:secretsmanager:us-east-1:000000000000:secret:floci/flocigram/db-credentials*"
     },
     {
       "Effect": "Allow",
       "Action": [
         "kms:Decrypt"
       ],
-      "Resource": "*"
+      "Resource": "arn:aws:kms:us-east-1:000000000000:key/*"
     },
     {
       "Effect": "Allow",
@@ -39,7 +39,7 @@
         "logs:CreateLogStream",
         "logs:PutLogEvents"
       ],
-      "Resource": "*"
+      "Resource": "arn:aws:logs:us-east-1:000000000000:log-group:/aws/lambda/flocigram-image-resizer:*"
     }
   ]
 }

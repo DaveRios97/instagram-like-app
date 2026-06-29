@@ -1,7 +1,7 @@
 #!/bin/bash
 
 # Configuration
-FUNCTION_NAME="instagram-image-resizer"
+FUNCTION_NAME="flocigram-image-resizer"
 ZIP_FILE="function.zip"
 AWS_ENDPOINT="http://localhost:4566"
 
@@ -51,7 +51,7 @@ fi
 
 echo "🔗 3. Configuring SQS trigger..."
 # Find the Queue URL
-QUEUE_URL=$(aws --endpoint-url=$AWS_ENDPOINT sqs get-queue-url --queue-name photo-processing-queue --query 'QueueUrl' --output text 2>/dev/null)
+QUEUE_URL=$(aws --endpoint-url=$AWS_ENDPOINT sqs get-queue-url --queue-name flocigram-photo-queue --query 'QueueUrl' --output text 2>/dev/null)
 
 if [ -n "$QUEUE_URL" ]; then
     # Get the Queue ARN required for the mapping
@@ -70,7 +70,7 @@ if [ -n "$QUEUE_URL" ]; then
         echo "✅ SQS event source mapping already exists."
     fi
 else
-    echo "⚠️ Warning: 'photo-processing-queue' not found. Ensure infrastructure is deployed."
+    echo "⚠️ Warning: 'flocigram-photo-queue' not found. Ensure infrastructure is deployed."
 fi
 
 echo "✅ Lambda deployment complete!"

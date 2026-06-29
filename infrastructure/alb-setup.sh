@@ -22,7 +22,7 @@ if [ -z "$VPC_ID" ] || [ -z "$SUBNET_PUBLIC" ] || [ -z "$SG_ALB" ]; then
 fi
 
 # 2. Get Backend IP
-BACKEND_CONTAINER="floci-instagram-backend"
+BACKEND_CONTAINER="flocigram_backend"
 BACKEND_IP=$(docker inspect -f '{{range.NetworkSettings.Networks}}{{.IPAddress}}{{end}}' $BACKEND_CONTAINER 2>/dev/null)
 
 if [ -z "$BACKEND_IP" ]; then
@@ -35,12 +35,12 @@ fi
 
 # 3. Create Target Group (Idempotent)
 echo "➕ Checking Target Group..."
-TG_ARN=$(aws_cmd elbv2 describe-target-groups --names "instagram-backend-tg" --query 'TargetGroups[0].TargetGroupArn' --output text 2>/dev/null)
+TG_ARN=$(aws_cmd elbv2 describe-target-groups --names "flocigram-backend-tg" --query 'TargetGroups[0].TargetGroupArn' --output text 2>/dev/null)
 
 if [ -z "$TG_ARN" ] || [ "$TG_ARN" == "None" ] || [ "$TG_ARN" == "null" ]; then
     echo "   Creating new Target Group..."
     TG_ARN=$(aws_cmd elbv2 create-target-group \
-        --name "instagram-backend-tg" \
+        --name "flocigram-backend-tg" \
         --protocol HTTP \
         --port 3000 \
         --vpc-id "$VPC_ID" \
@@ -61,12 +61,12 @@ fi
 
 # 5. Create Load Balancer (Idempotent)
 echo "➕ Checking Load Balancer..."
-ALB_ARN=$(aws_cmd elbv2 describe-load-balancers --names "instagram-alb" --query 'LoadBalancers[0].LoadBalancerArn' --output text 2>/dev/null)
+ALB_ARN=$(aws_cmd elbv2 describe-load-balancers --names "flocigram-alb" --query 'LoadBalancers[0].LoadBalancerArn' --output text 2>/dev/null)
 
 if [ -z "$ALB_ARN" ] || [ "$ALB_ARN" == "None" ] || [ "$ALB_ARN" == "null" ]; then
     echo "   Creating new Application Load Balancer..."
     ALB_ARN=$(aws_cmd elbv2 create-load-balancer \
-        --name "instagram-alb" \
+        --name "flocigram-alb" \
         --subnets "$SUBNET_PUBLIC" \
         --security-groups "$SG_ALB" \
         --query 'LoadBalancers[0].LoadBalancerArn' \

@@ -62,38 +62,38 @@ cat .env.infra
 echo "🔒 Configuring Security Groups..."
 
 # --- SG ALB ---
-SG_ALB_ID=$(aws_cmd ec2 describe-security-groups --filters "Name=vpc-id,Values=$VPC_ID" "Name=group-name,Values=SG-ALB" | jq -r '.SecurityGroups[0].GroupId // empty')
+SG_ALB_ID=$(aws_cmd ec2 describe-security-groups --filters "Name=vpc-id,Values=$VPC_ID" "Name=group-name,Values=flocigram-sg-alb" | jq -r '.SecurityGroups[0].GroupId // empty')
 if [ -z "$SG_ALB_ID" ]; then
-    echo "➕ Creating SG-ALB..."
-    SG_ALB_ID=$(aws_cmd ec2 create-security-group --group-name "SG-ALB" --description "Security Group for the ALB" --vpc-id $VPC_ID | jq -r '.GroupId')
+    echo "➕ Creating flocigram-sg-alb..."
+    SG_ALB_ID=$(aws_cmd ec2 create-security-group --group-name "flocigram-sg-alb" --description "Security Group for the ALB" --vpc-id $VPC_ID | jq -r '.GroupId')
     # Allow public traffic on port 80
     aws_cmd ec2 authorize-security-group-ingress --group-id $SG_ALB_ID --protocol tcp --port 80 --cidr 0.0.0.0/0 > /dev/null
 else
-    echo "✅ SG-ALB already exists with ID: $SG_ALB_ID"
+    echo "✅ flocigram-sg-alb already exists with ID: $SG_ALB_ID"
 fi
 echo "SG_ALB=$SG_ALB_ID" >> .env.infra
 
 # --- SG BACKEND ---
-SG_BACKEND_ID=$(aws_cmd ec2 describe-security-groups --filters "Name=vpc-id,Values=$VPC_ID" "Name=group-name,Values=SG-Backend" | jq -r '.SecurityGroups[0].GroupId // empty')
+SG_BACKEND_ID=$(aws_cmd ec2 describe-security-groups --filters "Name=vpc-id,Values=$VPC_ID" "Name=group-name,Values=flocigram-sg-backend" | jq -r '.SecurityGroups[0].GroupId // empty')
 if [ -z "$SG_BACKEND_ID" ]; then
-    echo "➕ Creating SG-Backend..."
-    SG_BACKEND_ID=$(aws_cmd ec2 create-security-group --group-name "SG-Backend" --description "Security Group for the Backend" --vpc-id $VPC_ID | jq -r '.GroupId')
+    echo "➕ Creating flocigram-sg-backend..."
+    SG_BACKEND_ID=$(aws_cmd ec2 create-security-group --group-name "flocigram-sg-backend" --description "Security Group for the Backend" --vpc-id $VPC_ID | jq -r '.GroupId')
     # Allow traffic ONLY if it comes from the ALB Security Group
     aws_cmd ec2 authorize-security-group-ingress --group-id $SG_BACKEND_ID --protocol tcp --port 80 --source-group $SG_ALB_ID > /dev/null
 else
-    echo "✅ SG-Backend already exists with ID: $SG_BACKEND_ID"
+    echo "✅ flocigram-sg-backend already exists with ID: $SG_BACKEND_ID"
 fi
 echo "SG_BACKEND=$SG_BACKEND_ID" >> .env.infra
 
 # --- SG DATABASE ---
-SG_DATABASE_ID=$(aws_cmd ec2 describe-security-groups --filters "Name=vpc-id,Values=$VPC_ID" "Name=group-name,Values=SG-Database" | jq -r '.SecurityGroups[0].GroupId // empty')
+SG_DATABASE_ID=$(aws_cmd ec2 describe-security-groups --filters "Name=vpc-id,Values=$VPC_ID" "Name=group-name,Values=flocigram-sg-database" | jq -r '.SecurityGroups[0].GroupId // empty')
 if [ -z "$SG_DATABASE_ID" ]; then
-    echo "➕ Creating SG-Database..."
-    SG_DATABASE_ID=$(aws_cmd ec2 create-security-group --group-name "SG-Database" --description "Security Group for the Database" --vpc-id $VPC_ID | jq -r '.GroupId')
+    echo "➕ Creating flocigram-sg-database..."
+    SG_DATABASE_ID=$(aws_cmd ec2 create-security-group --group-name "flocigram-sg-database" --description "Security Group for the Database" --vpc-id $VPC_ID | jq -r '.GroupId')
     # Allow traffic on port 5432 ONLY if it comes from the Backend Security Group
     aws_cmd ec2 authorize-security-group-ingress --group-id $SG_DATABASE_ID --protocol tcp --port 5432 --source-group $SG_BACKEND_ID > /dev/null
 else
-    echo "✅ SG-Database already exists with ID: $SG_DATABASE_ID"
+    echo "✅ flocigram-sg-database already exists with ID: $SG_DATABASE_ID"
 fi
 echo "SG_DATABASE=$SG_DATABASE_ID" >> .env.infra
 
