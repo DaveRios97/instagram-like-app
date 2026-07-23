@@ -390,7 +390,7 @@ export AWS_PAGER=""
 
 ---
 
-### 9. 🔴 Lambda Memory Contention & Cost Optimization via Single-Threaded Sharp Execution
+### 9. 🟡 Lambda Memory Contention & Cost Optimization via Single-Threaded Sharp Execution
 
 **The Problem:**
 Originally, the `flocigram-image-resizer` Lambda required **1,024 MB of RAM** to function. Lower memory configurations (128 MB – 256 MB) consistently suffered from Out-Of-Memory (OOM) crashes and execution timeouts when processing images over ~4 MB.
