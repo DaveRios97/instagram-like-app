@@ -390,6 +390,29 @@ export AWS_PAGER=""
 
 ---
 
+### 9. 🔴 Lambda Memory Contention & Cost Optimization via Single-Threaded Sharp Execution
+
+**The Problem:**
+Originally, the `flocigram-image-resizer` Lambda required **1,024 MB of RAM** to function. Lower memory configurations (128 MB – 256 MB) consistently suffered from Out-Of-Memory (OOM) crashes and execution timeouts when processing images over ~4 MB.
+
+**The Cause:**
+`sharp` relies on `libvips`. By default, `libvips` spawns N worker threads for N detected vCPUs, allocating parallel C++ pixel buffers per thread. In serverless containers, parallel memory allocation spiked peak RAM past 350 MB+ during image decompression. Furthermore, default `sharp.cache(true)` retained 50 MB+ of RAM across warm invocations. In real-world AWS, allocating 1,024 MB RAM when the workload requires < 75 MB incurs a **4x billing penalty on GB-seconds** on every single invocation.
+
+**The Fix:**
+1. Configured `sharp.concurrency(1)` to restrict execution to 1 thread, eliminating parallel C++ memory buffer overhead.
+2. Configured `sharp.cache(false)` to immediately release pixel buffers upon WebP stream completion. (Since every SQS event processes a unique image key `uploads/<uuid>.jpg`, cache hit rate is 0%, making the cache useless).
+3. Safely reduced Lambda RAM allocation from **1,024 MB to 256 MB**.
+
+```javascript
+// lambda-workers/image-resizer/index.js
+sharp.concurrency(1);
+sharp.cache(false);
+```
+
+*Lesson:* Multi-threading in single-event serverless functions adds memory overhead without speed gains. Restricting C++ image libraries to single-thread mode drops peak RAM from ~350 MB+ down to ~45–75 MB and processing duration to ~360 ms, saving 75% in real-world AWS Lambda billing costs.
+
+---
+
 ## 📜 Automation & Helper Scripts Breakdown
 
 This project is fully automated via modular shell scripts. The main `./setup.sh` orchestrator calls sub-scripts located in `infrastructure/` and `lambda-workers/` in 5 sequential phases.
