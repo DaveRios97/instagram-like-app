@@ -17,7 +17,7 @@ services:
       - AWS_ACCESS_KEY_ID=test
       - AWS_SECRET_ACCESS_KEY=test
       # RDS simulation host
-      - DB_HOST=floci-rds-flocigram-db
+      - DB_HOST=${DB_HOST:-floci-rds-flocigram-db}
     networks:
       - shared_infra_network
 

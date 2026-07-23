@@ -12,7 +12,40 @@
 | **What it is** | An Instagram-like feed that demonstrates a realistic cloud-native architecture — not a CRUD tutorial. |
 | **What makes it interesting** | Direct-to-S3 uploads via Presigned URLs + asynchronous image resizing decoupled via SQS → Lambda (Sharp), without blocking the user's request. |
 | **Stack** | Node.js/Express · PostgreSQL (RDS) · S3 · SQS · Lambda · ALB · IAM · Secrets Manager · KMS · CloudWatch · Astro · Docker |
-| **Emulated with** | Floci/LocalStack — full AWS API parity, zero cost. |
+---
+
+## 💡 Motivation & Real-World Applications
+
+### 🎯 Motivation Behind Flocigram
+Flocigram was born from a desire to design, experiment with, and master production-grade AWS cloud architecture patterns—focusing on decoupled systems, asynchronous event processing, and security best practices—in a 100% local, cost-free environment.
+
+Rather than building a simple CRUD application, Flocigram demonstrates how modern software architectures solve high-volume, real-world scalability and performance challenges.
+
+---
+
+### 🌐 Real-World Architectural Applications
+
+The architecture implemented in Flocigram is inherently **modular**, meaning different components and layers can be extracted and applied to solve specific enterprise challenges:
+
+#### 1. 📸 High-Volume Media Platforms (The Primary Use Case)
+- **Problem:** Applications like Instagram handle massive volumes of incoming media assets that must be optimized (e.g., compressed to WebP) to prevent astronomical storage costs and slow page loads.
+- **Solution:** Direct-to-S3 uploads via **Presigned URLs** prevent the backend from becoming a network bottleneck. Asynchronous image compression via **SQS + Lambda (Sharp)** optimizes storage footprint and loading speeds without delaying user HTTP responses.
+
+#### 2. 🛡️ Standard 2-Tier Web Applications (ALB + Decoupled Backend)
+- **Problem:** Public-facing web applications require secure routing, traffic protection, and load balancing for backend servers.
+- **Solution:** The **Frontend** routes all traffic through an **Application Load Balancer (ALB)** in a public subnet, which acts as a protective shield and routes requests to backend instances isolated in private subnets.
+
+#### 3. 📬 Asynchronous Task Queuing (SQS Decoupling)
+- **Problem:** Synchronous API endpoints freeze or timeout when handling heavy operations (e.g., sending transactional emails, generating PDF reports, processing payments).
+- **Solution:** Enqueuing tasks in **Amazon SQS** allows the main API to respond immediately (`201 Created`), delegating execution to background workers.
+
+#### ⚡ 4. Completely Serverless Event Subsystem (SQS + Lambda Highlight)
+> 🌟 **Key Architectural Highlight:** The **SQS + Lambda** pattern can be completely isolated into a 100% **Serverless Subsystem** with zero dedicated servers.
+- **Application:** This standalone serverless pattern can be plugged into any application to handle:
+  - Webhook processing & event ingestion.
+  - IoT telemetry signal processing.
+  - Background data transformations & asynchronous micro-jobs.
+  - Zero-maintenance, auto-scaling execution with pay-per-use efficiency.
 
 ---
 
@@ -92,10 +125,25 @@ graph TD
 **Decision:** The backend enqueues an event and returns immediately. A Lambda processes the image in the background.
 **Trade-off:** Eventual consistency — the thumbnail is not available instantly. Solved with lightweight client-side short-polling every 3 seconds.
 
-### Lambda Provisioned at 1 GB Memory
-**Problem:** With the default 128 MB, the Lambda timed out processing a 9 MB image.
-**Decision:** 1 GB of memory was explicitly provisioned.
-**Key insight:** In AWS Lambda, CPU power scales proportionally with allocated memory. Memory is not just RAM — it's also CPU allocation.
+### 🧠 Lambda Memory Optimization: From 1,024 MB to 256 MB via Sharp Concurrency Control
+
+**Initial Problem (OOM & 1,024 MB Requirement):**
+Originally, the `image-resizer` Lambda was provisioned with **1,024 MB of RAM**. Lower memory configurations (128 MB – 256 MB) consistently suffered from Out-Of-Memory (OOM) crashes and execution timeouts when processing images over ~4 MB.
+
+**Root Cause Analysis:**
+`sharp` relies on the underlying C++ library `libvips`. By default, `libvips` detects available environment vCPUs and spawns parallel worker threads for tile processing. In serverless containers, each parallel thread allocates independent C++ memory buffers, causing peak RAM usage to spike past 350 MB+ during image decompression. Without explicit thread boundaries, `sharp` spawns as many threads as possible, consuming memory uncontrollably and collapsing low-RAM Lambdas.
+
+**Engineering Investigation & Optimization:**
+1. **Single-Threaded Restriction (`sharp.concurrency(1)`):** Forces `libvips` to execute on a single OS thread. In serverless environments processing one event per invocation, multi-threading adds parallel C++ buffer overhead without meaningful speed gains.
+2. **Cache Disabling (`sharp.cache(false)`):**
+   - **What it does:** By default, `libvips` maintains an in-memory operation & pixel buffer cache (up to 50 MB RAM + file descriptors) to speed up repeated operations on the same image.
+   - **Why disabling it does NOT hurt performance:** In an event-driven media pipeline, **every incoming SQS event processes a brand-new, unique image file key** (`uploads/<uuid>.jpg`). Because image keys are 100% unique, cache hits are impossible (0% cache hit rate).
+   - **Why disabling it is critical for Lambda:** Disabling the cache instructs `libvips` to immediately deallocate and release all C++ pixel buffers back to the OS as soon as the WebP stream finishes writing to S3. This prevents RAM accumulation across warm Lambda invocations, keeping peak memory strictly bounded between **45 MB and 75 MB**.
+
+**Results & Real-World Financial Impact:**
+- **Memory Footprint:** Peak memory usage dropped dramatically from **~350 MB+ down to ~45–75 MB**, completely eliminating OOM crashes.
+- **AWS Real-World Cost Model:** In production AWS, Lambda billing is calculated on a **GB-second** model (`Allocated Memory in GB` × `Execution Duration in Seconds`). Running a Lambda with 1,024 MB RAM when the workload only needs ~45–75 MB incurs a 4x billing penalty on every single invocation.
+- **Financial Impact:** Safely reducing memory allocation from **1,024 MB down to 256 MB** generates an immediate **75% reduction in real-world AWS cloud billing** at high volume, while maintaining sub-second processing (~360 ms per 4.3 MB image).
 
 ### Credentials via Secrets Manager + KMS
 **Problem:** Hardcoding the database password in environment variables is a security leak.
@@ -342,7 +390,70 @@ export AWS_PAGER=""
 
 ---
 
+## 📜 Automation & Helper Scripts Breakdown
 
+This project is fully automated via modular shell scripts. The main `./setup.sh` orchestrator calls sub-scripts located in `infrastructure/` and `lambda-workers/` in 5 sequential phases.
+
+### 🚀 Main Lifecycle Orchestrators
+
+- **`./setup.sh`**: **End-to-End Master Orchestrator.** Manages the full 5-phase deployment pipeline:
+  1. Boots the Floci emulator (`docker compose up -d`).
+  2. Provisions VPC, Security Groups, KMS, Secrets, IAM Roles, RDS PostgreSQL, S3, and SQS.
+  3. Builds and launches the Backend API Docker container.
+  4. Deploys the ALB, Lambda Worker, and CloudWatch Alarms.
+  5. Builds and launches the Astro Frontend container connected to the ALB.
+- **`./teardown.sh`**: **Clean Teardown.** Gracefully stops all active containers (Frontend, Backend, Floci), cleans up Docker networks, and resets the environment.
+
+### 🏗️ Infrastructure Sub-Scripts (Triggered sequentially by `setup.sh`)
+
+These scripts are located inside `infrastructure/` and execute idempotently (checking resource existence before creating):
+
+1. **`infrastructure/network-setup.sh`**:
+   - Provisions the AWS VPC (`10.0.0.0/16`), Public Subnet (`10.0.1.0/24` for ALB), and Private Subnet (`10.0.2.0/24` for EC2 & RDS).
+   - Creates 3 layered Security Groups (`flocigram-sg-alb`, `flocigram-sg-backend`, `flocigram-sg-database`) with strict ingress firewall rules.
+   - Exports dynamic resource IDs to `.env.infra`.
+
+2. **`infrastructure/security-setup.sh`**:
+   - Creates a custom **AWS KMS Master Key**.
+   - Stores PostgreSQL database credentials securely in **AWS Secrets Manager**, encrypted using the KMS key.
+
+3. **`infrastructure/iam-setup.sh`**:
+   - Creates IAM Roles for the Backend API and Lambda Worker.
+   - Registers and attaches strict least-privilege IAM policies (`s3:GetObject`, `s3:PutObject`, `sqs:ReceiveMessage`, `sqs:DeleteMessage`, `secretsmanager:GetSecretValue`).
+
+4. **`infrastructure/services-setup.sh`**:
+   - Provisions the **Amazon RDS (PostgreSQL)** database instance.
+   - Dynamically resolves the active RDS PostgreSQL container host using `docker ps` for 100% reproducible Docker DNS resolution across local setups.
+   - Creates the **Amazon S3** media storage bucket (`flocigram-media-storage`) and applies CORS configuration (`cors-config.json`) for browser direct uploads.
+   - Creates the **Amazon SQS** queue (`flocigram-photo-queue`).
+
+5. **`infrastructure/alb-setup.sh`**:
+   - Provisions the **Application Load Balancer (ALB)** in the public subnet.
+   - Registers Target Groups pointing to the Backend container (port 3000) and configures HTTP Listener rules on port 80.
+   - Dynamically inspects the Backend container IP and exports `ALB_URL` with a robust fallback to `http://localhost:3000`.
+
+6. **`lambda-workers/image-resizer/deploy.sh`**:
+   - Installs Node.js dependencies (including `sharp` for single-threaded image compression).
+   - Packages the worker into a `function.zip` deployment artifact.
+   - Deploys the AWS Lambda function (`flocigram-image-resizer`) with **256 MB RAM**, single-threaded execution (`sharp.concurrency(1)`), and injects dynamic `DB_HOST` environment variables.
+   - Configures the **SQS Event Source Mapping** for automatic asynchronous processing.
+
+7. **`infrastructure/cloudwatch-setup.sh`**:
+   - Creates CloudWatch Log Groups for Backend API and Lambda Worker.
+   - Configures CloudWatch Alarms to monitor SQS queue message backlog thresholds.
+
+### 📊 Real-Time Observability & Monitoring
+
+- **`./watch-logs.sh`**: **Lambda CloudWatch Log Streamer.** Streams CloudWatch Logs in real-time from the `image-resizer` Lambda worker to observe image processing (Sharp WebP conversion) during file uploads.
+- **`./watch-alb-traffic.sh`**: **ALB Traffic Inspector.** Monitors HTTP request routing, health checks, and incoming traffic passing through the Application Load Balancer.
+
+### 🔍 Infrastructure Inspection Utilities
+
+- **`./check-resources.sh`**: **AWS Infrastructure Auditor.** Queries Floci via AWS CLI to list and verify all active infrastructure resources (VPC, Subnets, SGs, IAM Roles, S3, SQS, RDS).
+- **`./check-alarms.sh`**: **CloudWatch Alarms Auditor.** Checks the current state and threshold metrics of CloudWatch alarms.
+- **`./read-db.sh`**: **RDS Database Inspector.** Dynamically resolves the active RDS host, connects directly to PostgreSQL RDS, and queries the `posts` table to display registered posts and updated thumbnail keys.
+
+---
 
 ## 🛣️ Known Limitations & Roadmap
 

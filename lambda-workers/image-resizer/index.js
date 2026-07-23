@@ -3,6 +3,10 @@ import { SecretsManagerClient, GetSecretValueCommand } from "@aws-sdk/client-sec
 import pg from "pg";
 import sharp from "sharp";
 
+// Optimize Sharp for AWS Lambda: 1 thread to avoid thread contention & memory spikes
+sharp.concurrency(1);
+sharp.cache(false);
+
 // Floci/LocalStack specific configuration for the SDK
 const awsConfig = {
   // LocalStack injects LOCALSTACK_HOSTNAME into the Lambda container environment, but if missing fallback to floci_local
@@ -40,6 +44,12 @@ async function getDbPool() {
     user: credentials.username,
     password: credentials.password,
     ssl: false 
+  });
+
+  // Self-healing: Reset pool on unexpected connection drops to allow clean reconnection
+  dbPool.on('error', (err) => {
+    console.error('⚠️ Unexpected PostgreSQL pool error:', err);
+    dbPool = null;
   });
 
   return dbPool;

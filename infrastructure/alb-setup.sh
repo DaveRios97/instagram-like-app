@@ -76,26 +76,35 @@ else
 fi
 
 # Get ALB DNS Name
-ALB_DNS=$(aws_cmd elbv2 describe-load-balancers --load-balancer-arns "$ALB_ARN" --query 'LoadBalancers[0].DNSName' --output text)
-echo "✅ ALB DNS Name: http://$ALB_DNS"
+ALB_DNS=$(aws_cmd elbv2 describe-load-balancers --load-balancer-arns "$ALB_ARN" --query 'LoadBalancers[0].DNSName' --output text 2>/dev/null)
+
+if [ -z "$ALB_DNS" ] || [ "$ALB_DNS" == "None" ] || [ "$ALB_DNS" == "null" ] || [ "$ALB_DNS" == "" ]; then
+    ALB_URL="http://localhost:3000"
+else
+    ALB_URL="http://$ALB_DNS"
+fi
+
+echo "✅ ALB URL: $ALB_URL"
 
 # 6. Create Listener (Idempotent)
 echo "➕ Checking Listener..."
-LISTENER_ARN=$(aws_cmd elbv2 describe-listeners --load-balancer-arn "$ALB_ARN" --query "Listeners[?Port==\`80\`].ListenerArn" --output text 2>/dev/null)
+if [ -n "$ALB_ARN" ] && [ "$ALB_ARN" != "None" ] && [ "$ALB_ARN" != "null" ]; then
+    LISTENER_ARN=$(aws_cmd elbv2 describe-listeners --load-balancer-arn "$ALB_ARN" --query "Listeners[?Port==\`80\`].ListenerArn" --output text 2>/dev/null)
 
-if [ -z "$LISTENER_ARN" ] || [ "$LISTENER_ARN" == "None" ] || [ "$LISTENER_ARN" == "null" ]; then
-    echo "   Creating new Listener on Port 80..."
-    aws_cmd elbv2 create-listener \
-        --load-balancer-arn "$ALB_ARN" \
-        --protocol HTTP \
-        --port 80 \
-        --default-actions Type=forward,TargetGroupArn="$TG_ARN" > /dev/null 2>&1
-else
-    echo "✅ Listener already exists."
+    if [ -z "$LISTENER_ARN" ] || [ "$LISTENER_ARN" == "None" ] || [ "$LISTENER_ARN" == "null" ]; then
+        echo "   Creating new Listener on Port 80..."
+        aws_cmd elbv2 create-listener \
+            --load-balancer-arn "$ALB_ARN" \
+            --protocol HTTP \
+            --port 80 \
+            --default-actions Type=forward,TargetGroupArn="$TG_ARN" > /dev/null 2>&1
+    else
+        echo "✅ Listener already exists."
+    fi
 fi
 
 # Update .env.infra
 sed -i '' '/ALB_URL/d' .env.infra 2>/dev/null || sed -i '/ALB_URL/d' .env.infra 2>/dev/null
-echo "ALB_URL=http://$ALB_DNS" >> .env.infra
+echo "ALB_URL=$ALB_URL" >> .env.infra
 
-echo "✅ ALB Setup Complete! The Frontend should point to: http://$ALB_DNS"
+echo "✅ ALB Setup Complete! The Frontend should point to: $ALB_URL"

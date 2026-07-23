@@ -29,13 +29,34 @@ const { title } = Astro.props;
                     FlociGram
                 </a>
                 
-                <div class="flex items-center gap-4">
-                    <!-- Upload Button Placeholder (Will trigger modal later) -->
-                    <button id="nav-upload-btn" class="px-4 py-2 bg-white/10 hover:bg-white/20 text-white text-sm font-medium rounded-full transition-colors hidden cursor-pointer">
-                        Upload Photo
+                <div class="flex items-center gap-3">
+                    <!-- User Badge Pill -->
+                    <div id="user-badge" class="items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/5 border border-white/10 backdrop-blur-md hidden text-xs text-white/90 font-medium tracking-wide shadow-sm shadow-purple-500/10">
+                        <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                        <span id="user-badge-text"></span>
+                    </div>
+
+                    <!-- Upload Button -->
+                    <button id="nav-upload-btn" class="px-4 py-1.5 bg-gradient-to-r from-brand to-violet-500 hover:from-brand-hover hover:to-violet-400 text-white text-xs font-semibold rounded-full transition-all duration-300 shadow-md shadow-purple-500/20 hover:scale-105 hidden cursor-pointer flex items-center gap-1.5">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+                        </svg>
+                        Create Post
                     </button>
+
+                    <!-- Login Button -->
+                    <a id="nav-login-btn" href="/login" class="px-4 py-1.5 bg-gradient-to-r from-brand to-violet-500 hover:from-brand-hover hover:to-violet-400 text-white text-xs font-semibold rounded-full transition-all duration-300 shadow-md shadow-purple-500/20 hover:scale-105 cursor-pointer flex items-center gap-1.5">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M11 16l-4-4m0 0l4-4m-4 4h14m-5 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h7a3 3 0 013 3v1" />
+                        </svg>
+                        Log In
+                    </a>
+
                     <!-- Logout Button -->
-                    <button id="nav-logout-btn" class="text-sm text-text-muted hover:text-white transition-colors hidden cursor-pointer">
+                    <button id="nav-logout-btn" title="Log Out" class="px-3.5 py-1.5 text-xs font-medium text-white/70 hover:text-white bg-white/5 hover:bg-red-500/20 border border-white/10 hover:border-red-500/40 rounded-full transition-all duration-300 hidden cursor-pointer flex items-center gap-1.5 backdrop-blur-md">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5 text-red-400/80" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
+                        </svg>
                         Logout
                     </button>
                 </div>
@@ -50,16 +71,31 @@ const { title } = Astro.props;
         <CreatePostModal />
 
         <script>
-            // Simple global client-side logic for the Navigation Bar
+            // Client-side Navigation & User Session Logic
             document.addEventListener('DOMContentLoaded', () => {
                 const userId = localStorage.getItem('user_id');
+                const username = localStorage.getItem('username') || 'User';
                 const uploadBtn = document.getElementById('nav-upload-btn');
+                const loginBtn = document.getElementById('nav-login-btn');
                 const logoutBtn = document.getElementById('nav-logout-btn');
+                const userBadge = document.getElementById('user-badge');
+                const userBadgeText = document.getElementById('user-badge-text');
 
                 if (userId) {
-                    // User is logged in, show navbar actions
-                    if (uploadBtn) uploadBtn.classList.remove('hidden');
-                    if (logoutBtn) logoutBtn.classList.remove('hidden');
+                    if (userBadge && userBadgeText) {
+                        userBadgeText.textContent = username;
+                        userBadge.classList.remove('hidden');
+                        userBadge.classList.add('flex');
+                    }
+                    if (uploadBtn) {
+                        uploadBtn.classList.remove('hidden');
+                        uploadBtn.classList.add('flex');
+                    }
+                    if (logoutBtn) {
+                        logoutBtn.classList.remove('hidden');
+                        logoutBtn.classList.add('flex');
+                    }
+                    if (loginBtn) loginBtn.classList.add('hidden');
 
                     if (logoutBtn) {
                         logoutBtn.addEventListener('click', () => {
@@ -67,6 +103,11 @@ const { title } = Astro.props;
                             localStorage.removeItem('username');
                             window.location.href = '/login';
                         });
+                    }
+                } else {
+                    if (loginBtn) {
+                        loginBtn.classList.remove('hidden');
+                        loginBtn.classList.add('flex');
                     }
                 }
             });

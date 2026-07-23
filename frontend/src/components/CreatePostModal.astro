@@ -171,7 +171,16 @@
                     })
                 });
 
-                if (!confirmRes.ok) throw new Error('Failed to save post to database');
+                if (!confirmRes.ok) {
+                    const errorData = await confirmRes.json().catch(() => ({}));
+                    if (confirmRes.status === 400) {
+                        localStorage.removeItem('user_id');
+                        localStorage.removeItem('username');
+                        setTimeout(() => { window.location.href = '/login'; }, 1500);
+                        throw new Error('User session expired. Redirecting to login...');
+                    }
+                    throw new Error(errorData.error || 'Failed to save post to database');
+                }
 
                 // Success! Close modal and refresh feed
                 closeModal();

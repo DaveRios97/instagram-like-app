@@ -110,6 +110,12 @@ app.post('/posts', async (req, res) => {
   if (!user_id || !image_key) return res.status(400).json({ error: "user_id and image_key required" });
 
   try {
+    // 0. Verify user exists in database
+    const userCheck = await dbPool.query('SELECT id FROM users WHERE id = $1', [user_id]);
+    if (userCheck.rows.length === 0) {
+      return res.status(400).json({ error: "User session expired or invalid. Please re-login." });
+    }
+
     // 1. Save to Database
     const result = await dbPool.query(
       'INSERT INTO posts (user_id, image_key) VALUES ($1, $2) RETURNING id',

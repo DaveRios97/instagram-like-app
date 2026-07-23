@@ -50,20 +50,21 @@ aws_cmd rds create-db-instance \
 echo "⏳ Waiting for RDS instance to become available..."
 aws_cmd rds wait db-instance-available --db-instance-identifier "flocigram-db"
 
-# 5. Extract and Save Endpoint
-RDS_ENDPOINT=$(aws_cmd rds describe-db-instances --db-instance-identifier "flocigram-db" --query 'DBInstances[0].Endpoint.Address' --output text)
-echo "✅ RDS Endpoint: $RDS_ENDPOINT"
+# 5. Extract and Save Endpoint/Container Name for Docker DNS
+RDS_CONTAINER_NAME=$(docker ps --filter "name=floci-rds-" --format "{{.Names}}" | head -n 1)
+[ -z "$RDS_CONTAINER_NAME" ] && RDS_CONTAINER_NAME="floci-rds-flocigram-db"
+echo "✅ RDS Container Host: $RDS_CONTAINER_NAME"
 
 # Update .env.infra
 sed -i '' '/RDS_ENDPOINT/d' .env.infra 2>/dev/null || sed -i '/RDS_ENDPOINT/d' .env.infra 2>/dev/null
-echo "RDS_ENDPOINT=$RDS_ENDPOINT" >> .env.infra
+echo "RDS_ENDPOINT=$RDS_CONTAINER_NAME" >> .env.infra
 
 echo "📜 [RDS] Initializing Database Schema..."
 # We run psql via a temporary Docker container inside the same network as the database
 docker run --rm --network infrastructure_default \
     -v $(pwd)/../database/schema.sql:/schema.sql \
     -e PGPASSWORD="$DB_PASS" \
-    postgres:16-alpine psql -h floci-rds-flocigram-db -U "$DB_USER" -d flocigram_db -f /schema.sql
+    postgres:16-alpine psql -h "$RDS_CONTAINER_NAME" -U "$DB_USER" -d flocigram_db -f /schema.sql
 
 echo "📦 [S3] Provisioning Storage..."
 

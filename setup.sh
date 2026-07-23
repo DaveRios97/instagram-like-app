@@ -53,7 +53,8 @@ print_step "Running Services Setup (RDS, S3, SQS)..."
 
 print_phase "PHASE 3: Deploying Backend Services"
 print_step "Building and starting Backend API Docker container..."
-( cd "$ROOT/backend" && docker compose up -d --build )
+source "$ROOT/infrastructure/.env.infra"
+( cd "$ROOT/backend" && DB_HOST="$RDS_ENDPOINT" docker compose up -d --build )
 wait_for "Backend API Healthcheck" 120 curl -fs -o /dev/null http://localhost:3000/posts
 
 print_phase "PHASE 4: Finalizing Cloud Integration"
